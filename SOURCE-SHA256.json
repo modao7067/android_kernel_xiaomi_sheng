@@ -324,8 +324,8 @@
     "bytes": 825
   },
   "k618/sheng-ports/touch/p81/nt36532/nt36xxx.c": {
-    "sha256": "96e94cd36a58f11156a745471a5d8a77edcb2c38eacc78ae096ca7c3cd135a6c",
-    "bytes": 172916
+    "sha256": "16c56405964c227fe9306befbe13f9f8f09cdc694db484c8ffc954709e46d5bd",
+    "bytes": 173303
   },
   "k618/sheng-ports/touch/p81/nt36532/nt36xxx.h": {
     "sha256": "c128a105b20c41212ec1a2bcab0ccbcb6179d5348c76eb3efcdcd10dc2a817e1",
@@ -388,8 +388,8 @@
     "bytes": 11482
   },
   "k618/sheng-ports/touch/xiaomi/xiaomi_touch_sys.c": {
-    "sha256": "6df8db2582d3c1d7d94776418bb3234251a1ce19c256a6b00aba7ad775eaea48",
-    "bytes": 21000
+    "sha256": "c1e9053f8ea64cc04c87817e6a218143c6026c661dbeca46ecdfd06ff2d250ec",
+    "bytes": 21030
   },
   "k618/sheng-ports/touch/xiaomi/xiaomi_touch_type_common.h": {
     "sha256": "3bd555820073fee45e1016a2d0f813dab79e6b20427b07a907d806d0b380d476",

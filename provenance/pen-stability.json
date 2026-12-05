@@ -1,12 +1,12 @@
 {
-  "revision": "pen-stability-v4-20261113",
+  "revision": "pen-stability-v4-bounded-thp",
   "base": "repair-r87",
   "previous_candidate": "pen-stability-v3-20261112",
-  "patch": "patches/sheng-pen-stability-v4-20261113.patch",
+  "patch": "patches/sheng-pen-stability-bounded-thp.patch",
   "files": {
     "k618/sheng-ports/touch/p81/nt36532/nt36xxx.c": {
       "before": "c7e782e6071148d4ff64df372ef7b8a512294762423afa49256e9213997c0a50",
-      "after": "96e94cd36a58f11156a745471a5d8a77edcb2c38eacc78ae096ca7c3cd135a6c"
+      "after": "16c56405964c227fe9306befbe13f9f8f09cdc694db484c8ffc954709e46d5bd"
     },
     "k618/sheng-ports/touch/p81/nt36532/nt36xxx_ext_proc.c": {
       "before": "0e8c501f22243472ca5596a2e6b2a6436baef237612410f99b54ef57949b6058",
@@ -41,5 +41,5 @@
     "clear M80p contact cache on pen release, manual state writes, suspend/resume and failed transfer",
     "never renew the contact deadline with repaired frames; only checksum-valid consecutive packets qualify"
   ],
-  "patch_sha256": "35e08c8e7d87947a3f03f7f8f4c9e73b6a158f976e08950ae6231eef453d07b9"
+  "patch_sha256": "b64fca40e31b9cd5d1d252698a19c4b34aaa12262802b2dc12902613a58e81da"
 }

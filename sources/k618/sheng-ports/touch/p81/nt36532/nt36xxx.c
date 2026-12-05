@@ -914,12 +914,12 @@ nvt_read_register_exit:
 
 //thp start 6.8
 #define MAX_DATA_BUF 256
-static int16_t integer_conver(u8* value)
+static int16_t integer_conver(u8* value, size_t capacity)
 {
     char* p;
     int16_t result = 0;
-	NVT_LOG("nvt integer is %s\n", value);
-	for (p = value; *p != '\0'; p++) {
+
+	for (p = value; p < (char *)value + capacity && *p; p++) {
 		if (*p >= '0' && *p <= '9') {
 			result = result * 10 + (*p - '0');
 		} else {
@@ -931,7 +931,7 @@ static int16_t integer_conver(u8* value)
     return result;
 }
 
-static void nvt_parse_open_data(u8* buf, u8* input)
+static int nvt_parse_open_data(u8* buf, size_t capacity, u8* input)
 {
 	const char* p = buf;
 	bool new_data = false;
@@ -940,8 +940,10 @@ static void nvt_parse_open_data(u8* buf, u8* input)
 	int temp = 0;
 
 	memset(input, 0x00, MAX_DATA_BUF);
-	for (p = buf; *p != '\0'; p++) {
+	for (p = buf; p < (char *)buf + capacity && *p; p++) {
 		if (*p >= '0' && *p <= '9') {
+			if (i >= MAX_DATA_BUF)
+				return -EINVAL;
 			temp = input[i] * 10 + (*p - '0');
 			if (temp > 255)
 				temp = 255;
@@ -963,6 +965,7 @@ static void nvt_parse_open_data(u8* buf, u8* input)
 	for (i = 0; i < para_cnt; i++)
 		NVT_LOG("zhangyanan input[i:%d]:%d \n", i, input[i]);
 
+	return 0;
 }
 
 extern int32_t nvt_set_extend_custom_cmd(uint8_t sub_cmd, int16_t value);
@@ -992,12 +995,16 @@ static int nvt_thp_ic_write_interfaces(u_int32_t addr, u8* value, int value_len)
 		} else {
 			ret = nvt_set_page(ts->mmap->EVENT_BUF_ADDR | EVENT_MAP_HOST_CMD);
 		}
-		nvt_parse_open_data(value, input_data);
+		if (value_len < 1 || value_len > sizeof(input_data) ||
+		    nvt_parse_open_data(value, sizeof_field(common_data_t, data_buf), input_data)) {
+			mutex_unlock(&ts->lock);
+			return -EINVAL;
+		}
 		for(i = 0; i < value_len; i++)
 			NVT_LOG("zhangyanan input[i:%d]:%d \n", i, input_data[i]);
 		ret = CTP_SPI_WRITE(ts->client, input_data, value_len);
     } else {
-		input = integer_conver(value);
+		input = integer_conver(value, sizeof_field(common_data_t, data_buf));
 		NVT_LOG("cmd: 0x%x input:%d\n", addr & 0xFF, input);
 		nvt_set_extend_custom_cmd(addr & 0xFF, input);
 	}
@@ -1063,7 +1070,9 @@ int nvt_htc_ic_setModeValue(common_data_t *common_data)
 	int ret = 0;
 
 	addr = ts->mmap->EVENT_BUF_ADDR;
-    NVT_LOG("mode:%d, value:%s, value_len:%d", mode, value, value_len);
+    if (value_len > sizeof(common_data->data_buf))
+		return -EINVAL;
+	NVT_LOG("mode:%d, value_len:%d", mode, value_len);
     for (i = 0; i < value_len; i++) {
         NVT_LOG("value[i:%d]:%d", i, value[i]);
     }
@@ -1225,7 +1234,9 @@ int nvt_htc_ic_getModeValue(common_data_t *common_data)
 	int value_len = common_data->data_len;
 
 	addr = ts->mmap->EVENT_BUF_ADDR;
-	NVT_LOG("mode:%d, value:%s, value_len:%d", mode, value, value_len);
+	if (value_len > sizeof(common_data->data_buf))
+		return -EINVAL;
+	NVT_LOG("mode:%d, value_len:%d", mode, value_len);
     if (mode < 3000) {
         NVT_ERR("mode is error!!\n");
         return -1;
