@@ -10,6 +10,7 @@
 #include <drm/drm_fixed.h>
 #include <linux/version.h>
 
+#include <linux/of.h>
 #include "dp_ctrl.h"
 #include "dp_debug.h"
 #include "sde_dbg.h"
@@ -269,7 +270,8 @@ static int dp_ctrl_read_link_status(struct dp_ctrl_private *ctrl,
 {
 	int ret = 0, len;
 
-	len = drm_dp_dpcd_read_link_status(ctrl->aux->drm_aux, link_status);
+	len = drm_dp_dpcd_read(ctrl->aux->drm_aux, DP_LANE0_1_STATUS,
+			link_status, DP_LINK_STATUS_SIZE);
 	if (len != DP_LINK_STATUS_SIZE) {
 		DP_ERR("DP link status read failed, err: %d\n", len);
 		ret = len;
@@ -429,10 +431,12 @@ skip_training:
 static int dp_ctrl_link_rate_down_shift(struct dp_ctrl_private *ctrl)
 {
 	int ret = 0;
+	u8 old_bw_code;
 
 	if (!ctrl)
 		return -EINVAL;
 
+	old_bw_code = ctrl->link->link_params.bw_code;
 	switch (ctrl->link->link_params.bw_code) {
 	case DP_LINK_BW_8_1:
 		ctrl->link->link_params.bw_code = DP_LINK_BW_5_4;
@@ -446,6 +450,15 @@ static int dp_ctrl_link_rate_down_shift(struct dp_ctrl_private *ctrl)
 		ctrl->link->link_params.bw_code = DP_LINK_BW_1_62;
 		break;
 	}
+
+	/* Retry all negotiated lanes at the lower rate before losing bandwidth.
+	 * EQ failure at HBR2 may have reduced two lanes to one already.
+	 */
+	if (ctrl->link->link_params.bw_code < old_bw_code &&
+			ctrl->link->link_params.lane_count < ctrl->initial_lane_count &&
+			of_root && of_property_match_string(of_root, "model",
+			"Qualcomm Technologies, Inc. 8550 sheng") >= 0)
+		ctrl->link->link_params.lane_count = ctrl->initial_lane_count;
 
 	DP_DEBUG("new bw code=0x%x\n", ctrl->link->link_params.bw_code);
 
@@ -742,8 +755,7 @@ static int dp_ctrl_link_setup(struct dp_ctrl_private *ctrl, bool shallow)
 	catalog = ctrl->catalog;
 	link_params = &ctrl->link->link_params;
 
-	catalog->phy_lane_cfg(catalog, ctrl->orientation,
-				link_params->lane_count);
+	/* Lane metadata is refreshed inside the retry loop below. */
 
 	/*
 	 * In shallow mode, the number of link training trials are limited to
@@ -755,6 +767,10 @@ static int dp_ctrl_link_setup(struct dp_ctrl_private *ctrl, bool shallow)
 	while (1) {
 		DP_DEBUG("bw_code=%d, lane_count=%d\n",
 			link_params->bw_code, link_params->lane_count);
+
+		/* The PLL consumes this metadata on every rate/lane retry. */
+		catalog->phy_lane_cfg(catalog, ctrl->orientation,
+				link_params->lane_count);
 
 		rc = dp_ctrl_enable_link_clock(ctrl);
 		if (rc)

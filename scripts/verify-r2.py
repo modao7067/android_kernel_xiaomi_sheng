@@ -13,7 +13,7 @@ import sys
 p = Path(os.environ['PROJECT_ROOT']).resolve()
 b = Path(os.environ['BUILD_ROOT']).resolve()
 root = b/'k618'
-core = root/'out-gki'
+core = (root/'out-gki').resolve()
 device = p/'android/device/xiaomi/sheng'
 out = b/'qualified'
 assert not out.exists(), 'Inspect prior qualification before rerunning'
@@ -99,6 +99,9 @@ try:
     owners={}
     for name,row in collection['modules'].items():
         directory=Path(row['path']).parent
+        if directory.is_relative_to(core):
+            owners.setdefault(core/'Module.symvers',set()).add(name)
+            continue
         if directory.is_relative_to(root/'soc'):
             directory=root/'soc'
         while directory.is_relative_to(root) and not (directory/'Module.symvers').exists():

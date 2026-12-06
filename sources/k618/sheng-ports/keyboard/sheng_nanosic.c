@@ -23,7 +23,10 @@
 #include <linux/module.h>
 #include <linux/of.h>
 #include <linux/regmap.h>
+#include <linux/soc/qcom/panel_event_notifier.h>
 #include <linux/workqueue.h>
+
+#include "sheng_nanosic_caps.h"
 
 #define WN8030_HEADER_ADDR 0x7FC0
 #define WN8030_CODE_ADDR 0x8000
@@ -32,6 +35,12 @@
 #define XM_WN8030_I2C_WRITE (66)
 
 #define WN8030_NUM_SUPPLIES 2
+
+enum sheng_nano_panel_state {
+	SHENG_NANO_PANEL_UNKNOWN,
+	SHENG_NANO_PANEL_OFF,
+	SHENG_NANO_PANEL_ON,
+};
 
 struct nanosic_wn8030 {
 	struct device *dev;
@@ -50,6 +59,7 @@ struct nanosic_wn8030 {
 	struct regmap *regmap;
 	struct mutex conn_mutex;
 	bool wake_irq_armed;
+	struct sheng_nano_caps caps;
 
 	bool suspended;
 	bool keyboard_attached;
@@ -64,6 +74,10 @@ struct nanosic_wn8030 {
 	struct mutex clients_lock;
 	struct list_head clients;
 	struct mutex io_lock;
+	struct notifier_block panel_notifier;
+	struct work_struct panel_worker;
+	enum sheng_nano_panel_state panel_state;
+	enum sheng_nano_panel_state panel_state_sent;
 	struct delayed_work fw_worker;
 	unsigned int fw_attempts;
 	struct delayed_work plugin_worker;
@@ -75,6 +89,7 @@ struct nanosic_wn8030 {
 };
 
 #include "sheng_nanosic_wake.h"
+#include "sheng_nanosic_panel.h"
 #include "sheng_nanosic_recovery.h"
 #include "sheng_nano_hid_requests.h"
 #include "sheng_nanosic_bridge.h"
@@ -275,6 +290,71 @@ static inline u8 nanosic_wn8030_checksum8(const u8 *data, int size)
 	return checksum;
 }
 
+/* The OEM screen-sleep/resume packet template and 5D00/5E01 tail
+ * are recovered from the read-only factory driver.
+ */
+static void sheng_nano_sync_panel_locked(struct nanosic_wn8030 *nano)
+{
+	enum sheng_nano_panel_state state = READ_ONCE(nano->panel_state);
+	u8 buf[XM_WN8030_I2C_WRITE];
+	int ret;
+
+	lockdep_assert_held(&nano->io_lock);
+	if (state == SHENG_NANO_PANEL_UNKNOWN || state == nano->panel_state_sent ||
+	    !nano->ready || nano->suspended || nano->removing)
+		return;
+
+	sheng_nano_panel_packet(buf, state == SHENG_NANO_PANEL_ON);
+	ret = sheng_nano_wake_locked(nano);
+	if (!ret)
+		ret = regmap_bulk_write(nano->regmap, 0x5c, buf, sizeof(buf));
+	if (!ret) {
+		nano->panel_state_sent = state;
+		dev_dbg(nano->dev, "MCU panel state sent: %u\n", buf[8]);
+	} else {
+		dev_warn_ratelimited(nano->dev, "MCU panel state %u failed: %d\n",
+				     buf[8], ret);
+	}
+}
+
+static int sheng_nano_flush_caps_locked(struct nanosic_wn8030 *nano);
+
+static void sheng_nano_panel_worker(struct work_struct *work)
+{
+	struct nanosic_wn8030 *nano = container_of(work, struct nanosic_wn8030,
+						   panel_worker);
+
+	mutex_lock(&nano->io_lock);
+	sheng_nano_sync_panel_locked(nano);
+	sheng_nano_flush_caps_locked(nano);
+	mutex_unlock(&nano->io_lock);
+}
+
+static int sheng_nano_panel_event(struct notifier_block *nb, unsigned long event, void *data)
+{
+	struct nanosic_wn8030 *nano = container_of(nb, struct nanosic_wn8030, panel_notifier);
+	const struct panel_event_notification *notification = data;
+	enum sheng_nano_panel_state state;
+
+	switch (event) {
+	case DRM_PANEL_EVENT_BLANK:
+	case DRM_PANEL_EVENT_BLANK_LP:
+		state = SHENG_NANO_PANEL_OFF;
+		break;
+	case DRM_PANEL_EVENT_UNBLANK:
+		if (notification->notif_data.early_trigger)
+			return NOTIFY_DONE;
+		state = SHENG_NANO_PANEL_ON;
+		break;
+	default:
+		return NOTIFY_DONE;
+	}
+
+	WRITE_ONCE(nano->panel_state, state);
+	queue_work(system_freezable_wq, &nano->panel_worker);
+	return NOTIFY_OK;
+}
+
 static int nanosic_wn8030_set_caps_led(struct nanosic_wn8030 *nanosic, bool enable)
 {
 	u8 buf[XM_WN8030_I2C_WRITE] = { 0x32, 0x00, 0x4E, 0x31,
@@ -291,6 +371,23 @@ static int nanosic_wn8030_set_caps_led(struct nanosic_wn8030 *nanosic, bool enab
 	return regmap_bulk_write(nanosic->regmap, 0x5c, buf, sizeof(buf));
 }
 
+static int sheng_nano_flush_caps_locked(struct nanosic_wn8030 *nano)
+{
+ bool on = READ_ONCE(nano->panel_state) == SHENG_NANO_PANEL_ON &&
+           nano->panel_state_sent == SHENG_NANO_PANEL_ON;
+ bool sent;
+ int ret;
+ lockdep_assert_held(&nano->io_lock);
+ if (!sheng_nano_caps_pending(&nano->caps, on,
+       nano->ready && !nano->suspended && !nano->removing))
+  return 0;
+ sent = nano->caps.desired;
+ ret = nanosic_wn8030_set_caps_led(nano, sent);
+ if (!ret)
+  sheng_nano_caps_commit(&nano->caps, sent);
+ return ret;
+}
+
 static int nanosic_wn8030_output_report(struct hid_device *hid, u8 *buf, size_t count)
 {
 	struct nanosic_wn8030 *nanosic = hid->driver_data;
@@ -301,8 +398,12 @@ static int nanosic_wn8030_output_report(struct hid_device *hid, u8 *buf, size_t 
 	if (hid->product != 0x00a3)
 		return -EOPNOTSUPP;
 	mutex_lock(&nanosic->io_lock);
-	ret = nanosic->removing ? -ENODEV : !nanosic->ready ? -EAGAIN :
-		nanosic_wn8030_set_caps_led(nanosic, buf[1]);
+	if (nanosic->removing) {
+		ret = -ENODEV;
+	} else {
+		sheng_nano_caps_request(&nanosic->caps, buf[1] != 0);
+		ret = sheng_nano_flush_caps_locked(nanosic);
+	}
 	mutex_unlock(&nanosic->io_lock);
 	return ret ? ret : count;
 }
@@ -330,6 +431,8 @@ static void sheng_nano_release_hids(struct nanosic_wn8030 *nano)
 			hid_destroy_device(hid);
 	}
 	nano->keyboard_attached = false;
+	nano->caps.known = false;
+	sheng_nano_caps_reset(&nano->caps);
 }
 
 static int sheng_nano_create_hid(struct nanosic_wn8030 *nano,
@@ -610,13 +713,8 @@ static int nanosic_wn8030_load_fw(struct nanosic_wn8030 *nanosic)
 	 * /odm/firmware on the first load; direct-only requests cannot find it.
 	 * Resume reuses this cache without entering the firmware fallback. */
 	firmware = nanosic->ram_firmware;
-	ret = firmware ? 0 : request_firmware(&firmware, "MCU_Upgrade.bin", nanosic->dev);
-	if (!ret && !nanosic->ram_firmware)
-		nanosic->ram_firmware = firmware;
-	if (ret) {
-		dev_err(nanosic->dev, "failed to load MCU firmware\n");
-		return ret;
-	}
+	if (!firmware)
+		return -ENOENT;
 
 	if (firmware->size < 0xA000) {
 		dev_err(nanosic->dev, "invalid firmware size\n");
@@ -728,11 +826,9 @@ static void sheng_nano_plugin_worker(struct work_struct *work)
 	if (!nano->removing && nano->plugin_requested != nano->plugin_sent &&
 	    nano->plugin_retries < 30)
 		mod_delayed_work(system_wq, &nano->plugin_worker, ret ? HZ : 0);
-	mutex_unlock(&nano->conn_mutex);
-	if (!ret)
-		do { } while (0);
-	else
+	if (ret && (ret != -EPROBE_DEFER || nano->plugin_retries >= 30))
 		dev_warn_ratelimited(nano->dev, "Keyboard charger event %d failed: %d\n", wanted, ret);
+	mutex_unlock(&nano->conn_mutex);
 }
 
 static void sheng_nano_firmware_worker(struct work_struct *work)
@@ -747,6 +843,13 @@ static void sheng_nano_firmware_worker(struct work_struct *work)
 		return;
 	}
 	nano->fw_attempts++;
+	/* Let ueventd resolve stock ODM firmware before resetting the MCU. */
+	if (!nano->ram_firmware) {
+		ret = firmware_request_nowarn(&nano->ram_firmware,
+					      "MCU_Upgrade.bin", nano->dev);
+		if (ret)
+			goto firmware_result;
+	}
 	/* Firmware is volatile; resetting the MCU does not flash its storage. */
 	gpiod_set_value_cansleep(nano->reset_gpio, 1);
 	msleep(10);
@@ -761,13 +864,17 @@ static void sheng_nano_firmware_worker(struct work_struct *work)
 	}
 	if (!ret)
 		ret = nanosic_wn8030_load_fw(nano);
+firmware_result:
 	if (!ret) {
 		WRITE_ONCE(nano->firmware_generation, nano->firmware_generation + 1);
 		nano->suspended = false;
 		nano->ready = true;
 		/* Original HAL discovery/authentication restores feature state after boot. */
 		enable_irq(nano->client->irq);
-		do { } while (0);
+		sheng_nano_caps_reset(&nano->caps);
+		nano->panel_state_sent = SHENG_NANO_PANEL_UNKNOWN;
+		if (READ_ONCE(nano->panel_state) != SHENG_NANO_PANEL_UNKNOWN)
+			queue_work(system_freezable_wq, &nano->panel_worker);
 	} else if ((ret == -ENOENT || ret == -EAGAIN) && nano->fw_attempts < 60) {
 		/* /odm may not be mounted, or PM may still block firmware requests. */
 		schedule_delayed_work(&nano->fw_worker, HZ);
@@ -803,6 +910,8 @@ static int nanosic_wn8030_probe(struct i2c_client *client)
 	if (ret)
 		goto free;
 	INIT_DELAYED_WORK(&nano->fw_worker, sheng_nano_firmware_worker);
+	INIT_WORK(&nano->panel_worker, sheng_nano_panel_worker);
+	nano->panel_notifier.notifier_call = sheng_nano_panel_event;
 	INIT_DELAYED_WORK(&nano->plugin_worker, sheng_nano_plugin_worker);
 	nano->plugin_requested = -1;
 	nano->plugin_sent = -1;
@@ -896,6 +1005,14 @@ static int nanosic_wn8030_probe(struct i2c_client *client)
 			ret = -EPROBE_DEFER;
 		goto free_irq;
 	}
+	ret = panel_event_notifier_register_primary(&nano->panel_notifier);
+	if (ret) {
+		Nanosic_charge_i2c_write_callback_unregister();
+		WRITE_ONCE(charge_nano, NULL);
+		device_init_wakeup(dev, false);
+		misc_deregister(&nano->raw_misc);
+		goto free_irq;
+	}
 	schedule_delayed_work(&nano->fw_worker, HZ);
 	return 0;
 
@@ -922,7 +1039,9 @@ static void nanosic_wn8030_remove(struct i2c_client *client)
 	Nanosic_charge_i2c_write_callback_unregister();
 	WRITE_ONCE(charge_nano, NULL);
 	misc_deregister(&nano->raw_misc);
+	panel_event_notifier_unregister_primary(&nano->panel_notifier);
 	cancel_delayed_work_sync(&nano->fw_worker);
+	cancel_work_sync(&nano->panel_worker);
 	if (ready && !nano->suspended)
 		disable_irq(client->irq);
 	/* Drop the wake reference before releasing the IRQ descriptor. */
@@ -944,6 +1063,11 @@ static int nanosic_wn8030_suspend(struct device *dev)
 	int ret;
 
 	cancel_delayed_work_sync(&nano->fw_worker);
+	/* The freezable worker may not have run before system suspend. */
+	mutex_lock(&nano->io_lock);
+	if (READ_ONCE(nano->panel_state) == SHENG_NANO_PANEL_OFF)
+		sheng_nano_sync_panel_locked(nano);
+	mutex_unlock(&nano->io_lock);
 	if (nano->ready) {
 		disable_irq(nano->client->irq);
 		ret = sheng_nano_set_irq_wake(nano, device_may_wakeup(dev));
@@ -979,6 +1103,8 @@ static int nanosic_wn8030_resume(struct device *dev)
 	mutex_unlock(&nano->io_lock);
 	/* Deliver the first real packet; never discard it as a wake acknowledgement. */
 	enable_irq(nano->client->irq);
+	if (!wake_ret)
+		queue_work(system_freezable_wq, &nano->panel_worker);
 	if (wake_ret)
 		dev_warn(dev, "MCU resume handshake failed: %d\n", wake_ret);
 	return ret ? ret : wake_ret;

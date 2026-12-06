@@ -16,6 +16,20 @@ struct panel_event_notifier_entry {
 	enum panel_event_notifier_tag tag;
 };
 
+static BLOCKING_NOTIFIER_HEAD(primary_panel_events);
+
+int panel_event_notifier_register_primary(struct notifier_block *nb)
+{
+	return blocking_notifier_chain_register(&primary_panel_events, nb);
+}
+EXPORT_SYMBOL_GPL(panel_event_notifier_register_primary);
+
+int panel_event_notifier_unregister_primary(struct notifier_block *nb)
+{
+	return blocking_notifier_chain_unregister(&primary_panel_events, nb);
+}
+EXPORT_SYMBOL_GPL(panel_event_notifier_unregister_primary);
+
 static DEFINE_MUTEX(panel_event_notifier_entries_lock);
 static struct panel_event_notifier_entry
 		panel_event_notifier_entries[PANEL_EVENT_NOTIFIER_CLIENT_MAX];
@@ -135,6 +149,10 @@ void panel_event_notification_trigger(enum panel_event_notifier_tag tag,
 		pr_err("Invalid panel notifier tag\n");
 		return;
 	}
+
+	if (tag == PANEL_EVENT_NOTIFICATION_PRIMARY)
+		blocking_notifier_call_chain(&primary_panel_events,
+					     notification->notif_type, notification);
 
 	for (i = 0; i < PANEL_EVENT_NOTIFIER_CLIENT_MAX; i++) {
 		mutex_lock(&panel_event_notifier_entries_lock);

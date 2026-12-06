@@ -136,6 +136,8 @@ struct dp_pll {
 
 	bool ssc_en;
 	bool bonding_en;
+	bool legacy_owner;
+	bool clock_provider_registered;
 
 	void *priv;
 	struct dp_pll_db pll_db;

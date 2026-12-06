@@ -824,6 +824,8 @@ static int write_property_id(struct battery_chg_dev *bcdev,
 #include "sheng_keyboard_charger.h"
 #include "sheng_keyboard_charger_api.h"
 #include "sheng_qti_fg_api.h"
+#include "sheng_usb_cc_orientation.h"
+#include "sheng_usb_cc_readiness.h"
 #include "sheng_qti_irq_api.h"
 
 static int read_property_id(struct battery_chg_dev *bcdev,
@@ -2174,7 +2176,7 @@ static int battery_psy_set_prop(struct power_supply *psy,
 		return -EINVAL;
 	}
 
-	return 0;
+	return rc;
 }
 
 static int battery_psy_prop_is_writeable(struct power_supply *psy,
@@ -7012,6 +7014,8 @@ static int battery_chg_probe(struct platform_device *pdev)
 	}
 
 	rc = sheng_battery_chg_add_usb_attributes(bcdev);
+	if (!rc)
+		rc = sheng_usb_cc_readiness_register(bcdev);
 	if (rc) {
 		class_unregister(&bcdev->battery_class);
 		dev_err(dev, "Failed to create sheng USB attributes rc=%d\n", rc);

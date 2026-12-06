@@ -130,6 +130,46 @@ int dp_pll_clock_register_helper(struct dp_pll *pll, struct dp_pll_vco_clk *clks
 	return rc;
 }
 
+static struct dp_pll *dp_pll_get_sheng_legacy(struct dp_pll_in *in)
+{
+	struct device_node *node = in->pdev->dev.of_node;
+	struct dp_pll *pll;
+	const char *revision;
+	int rc;
+
+	/* Shipping sheng DT embeds the PLL clocks in the display node. */
+	if (!of_root || of_property_match_string(of_root, "model",
+			"Qualcomm Technologies, Inc. 8550 sheng") < 0 ||
+			of_property_read_string(node, "qcom,pll-revision", &revision) ||
+			strcmp(revision, "4nm-v1.1") ||
+			!of_property_present(node, "#clock-cells"))
+		return ERR_PTR(-EINVAL);
+
+	pll = kzalloc(sizeof(*pll), GFP_KERNEL);
+	if (!pll)
+		return ERR_PTR(-ENOMEM);
+	pll->pdev = in->pdev;
+	pll->parser = in->parser;
+	pll->aux = in->aux;
+	pll->dp_core_revision = in->dp_core_revision;
+	pll->revision = DP_PLL_4NM_V1_1;
+	pll->name = "dp0";
+	pll->legacy_owner = true;
+	pll->ssc_en = of_property_read_bool(node, "qcom,ssc-feature-enable");
+	pll->bonding_en = of_property_read_bool(node, "qcom,bonding-feature-enable");
+	rc = dp_pll_fill_io(pll);
+	if (rc)
+		goto error;
+	rc = dp_pll_clock_register_4nm(pll);
+	if (rc)
+		goto error;
+	DP_INFO("sheng legacy DP PLL 4nm-v1.1 clocks registered\n");
+	return pll;
+error:
+	kfree(pll);
+	return ERR_PTR(rc);
+}
+
 struct dp_pll *dp_pll_get(struct dp_pll_in *in)
 {
 	struct dp_pll *pll;
@@ -143,21 +183,21 @@ struct dp_pll *dp_pll_get(struct dp_pll_in *in)
 	}
 
 	node = of_parse_phandle(in->pdev->dev.of_node, "qcom,dp-pll", 0);
-	if (!node) {
-		DP_ERR("couldn't find dp-pll node\n");
-		return ERR_PTR(-EINVAL);
-	}
+	if (!node)
+		return dp_pll_get_sheng_legacy(in);
 
 	pdev = of_find_device_by_node(node);
+	of_node_put(node);
 	if (!pdev) {
 		DP_ERR("couldn't find dp-pll device\n");
-		return ERR_PTR(-ENODEV);
+		return ERR_PTR(-EPROBE_DEFER);
 	}
 
 	pll = platform_get_drvdata(pdev);
+	put_device(&pdev->dev);
 	if (!pll) {
 		DP_ERR("couldn't find pll\n");
-		return ERR_PTR(-ENODEV);
+		return ERR_PTR(-EPROBE_DEFER);
 	}
 
 	pll->parser = in->parser;
@@ -172,6 +212,10 @@ struct dp_pll *dp_pll_get(struct dp_pll_in *in)
 
 void dp_pll_put(struct dp_pll *pll)
 {
+	if (!IS_ERR_OR_NULL(pll) && pll->legacy_owner) {
+		dp_pll_clock_unregister_4nm(pll);
+		kfree(pll);
+	}
 }
 
 static const struct dp_pll_ver_spec_info dp_pll_5nm_v1 = {
