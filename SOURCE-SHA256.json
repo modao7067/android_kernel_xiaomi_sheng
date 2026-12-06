@@ -415316,9 +415316,5 @@
   "k618/ws/common/arch/arm64/configs/sheng_defconfig": {
     "sha256": "a669b0078b38481c5d842868f8653b0bfc7356a2421c5f1fdcc1edf2325941fe",
     "bytes": 233757
-  },
-  "k618/ws/common/localversion-sheng-kmi": {
-    "sha256": "47149cc0123efbd4214d02f035f49293fdc88df81378fce5b310ae70296badf2",
-    "bytes": 13
   }
 }
