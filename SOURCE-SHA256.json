@@ -324,8 +324,8 @@
     "bytes": 825
   },
   "k618/sheng-ports/touch/p81/nt36532/nt36xxx.c": {
-    "sha256": "16c56405964c227fe9306befbe13f9f8f09cdc694db484c8ffc954709e46d5bd",
-    "bytes": 173303
+    "sha256": "a48b15a668bbe8dfb37a856fcb497cc8eb8b55d00e5b95944ecfb12c6afcda51",
+    "bytes": 174135
   },
   "k618/sheng-ports/touch/p81/nt36532/nt36xxx.h": {
     "sha256": "c128a105b20c41212ec1a2bcab0ccbcb6179d5348c76eb3efcdcd10dc2a817e1",
@@ -415314,7 +415314,7 @@
     "bytes": 978
   },
   "k618/ws/common/arch/arm64/configs/sheng_defconfig": {
-    "sha256": "bbe88e24a916ab8a7e8cabfb443677f93b0351b2803cdf941530396e1192f11f",
-    "bytes": 233769
+    "sha256": "a669b0078b38481c5d842868f8653b0bfc7356a2421c5f1fdcc1edf2325941fe",
+    "bytes": 233757
   }
 }

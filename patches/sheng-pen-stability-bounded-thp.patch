@@ -259,11 +259,10 @@
  	if (ret < 0) {
  		NVT_ERR("nvt_xm_htc_set_stylus_enable fail! ret=%d\n", ret);
 -		goto nvt_set_pen_enable_out;
--	}
 +		enable_cmd_valid = false;
 +		pen_switch_last_time = -1;
 +		goto nvt_pen_status_unlock;
-+	}
+ 	}
 +	enable_cmd_valid = true;
  
  #ifdef TOUCH_STYLUS_SUPPORT
@@ -293,12 +292,10 @@
  #else
 -	if (enable)
 -		ret = nvt_set_pen_switch(ts->pen_switch);
--#endif
++	if (enable && (send_enable || pen_switch_last_time != pen_switch))
+ #endif
 -	if (ret < 0) {
 -		NVT_ERR("nvt_set_pen_switch fail! ret=%d\n", ret);
--	}
-+	if (enable && (send_enable || pen_switch_last_time != pen_switch))
-+#endif
 +	{
 +		ret = nvt_set_pen_switch(pen_switch);
 +		if (ret < 0) {
@@ -308,7 +305,7 @@
 +		} else {
 +			pen_switch_last_time = pen_switch;
 +		}
-+	}
+ 	}
 +nvt_pen_status_unlock:
  	mutex_unlock(&ts->pen_switch_lock);
  	NVT_LOG("--\n");
@@ -323,7 +320,31 @@
  	if (ts && ts->pen_input_dev_m80p && ts->pen_input_dev_p81c) {
  		report_release_pen_event(ts->pen_input_dev_m80p);
  		report_release_pen_event(ts->pen_input_dev_p81c);
-@@ -3973,55 +4079,61 @@
+@@ -3941,6 +4047,23 @@
+ 	}
+ }
+ 
++/* Boot-local readback for the sheng stylus service after process death.
++ * Publish only states produced by a completed model notification. A fresh
++ * probe or a legacy global reset requires a new model notification first.
++ */
++static int sheng_pen_model_mask = -1;
++
++static int sheng_pen_model_mask_get(char *buf, const struct kernel_param *kp)
++{
++	return sysfs_emit(buf, "%d\n", READ_ONCE(sheng_pen_model_mask));
++}
++
++static const struct kernel_param_ops sheng_pen_model_mask_ops = {
++	.get = sheng_pen_model_mask_get,
++};
++module_param_cb(sheng_pen_model_mask, &sheng_pen_model_mask_ops, NULL, 0444);
++MODULE_PARM_DESC(sheng_pen_model_mask, "Last applied sheng mode-20 model bits, -1 if unknown");
++
+ static void nvt_set_cur_value(int mode, int *value)
+ {
+ 	int nvt_mode = mode;
+@@ -3973,55 +4096,62 @@
  	}
  
  	if (nvt_mode == DATA_MODE_20 && ts) {
@@ -340,6 +361,7 @@
  		/* cover system server crash */
  		if (nvt_value == -1) {
 +			connected_models = 0;
++			WRITE_ONCE(sheng_pen_model_mask, -1);
  			ts->pen_count = 0;
  			release_pen_event();
  			return;
@@ -383,8 +405,9 @@
 -				ts->pen_count -- ;
 -				NVT_LOG("disconnect p81c");
 -			}
--		}
--
++			connected_models &= ~model_bit;
+ 		}
+ 
 -		if (ts->pen_shield_flag){
 -			/* sheild pen connection */
 -			ts->pen_bluetooth_connect = 0;
@@ -397,9 +420,6 @@
 -				ts->pen_bluetooth_connect = 0;
 -			}
 -		}
-+			connected_models &= ~model_bit;
-+		}
-+
 +		/* If the selected model disconnected, use the remaining model.
 +		 * A disconnect for an inactive model must not end the active stroke.
 +		 */
@@ -419,7 +439,7 @@
  		NVT_LOG("nvt_value is 0x%02X, pen status is %s, pen id is %d, pen_bluetooth_connect is %d, pen_count is %d",
  					nvt_value, (nvt_value >> 4) ? "connect":"disconnect", nvt_value & 0x0F, ts->pen_bluetooth_connect, ts->pen_count);
  		nvt_set_gesture_mode((ts->pen_bluetooth_connect && driver_get_touch_mode(TOUCH_ID, DATA_MODE_24)) ?
-@@ -4031,7 +4143,13 @@
+@@ -4031,7 +4161,14 @@
  			update_pen_status(false);
  			mutex_unlock(&ts->lock);
  		}
@@ -431,10 +451,11 @@
 +		if (previous_connected != ts->pen_bluetooth_connect ||
 +		    (previous_connected && previous_pen != ts->cur_pen))
 +			release_pen_event();
++		WRITE_ONCE(sheng_pen_model_mask, (int)connected_models);
  		return;
  	}
  	if (nvt_mode == DATA_MODE_29 && ts) {
-@@ -4216,9 +4334,16 @@
+@@ -4216,9 +4353,16 @@
  }
  
  static int nvt_pen_charge_state_notifier_callback(struct notifier_block *self, unsigned long event, void *data) {
@@ -452,7 +473,15 @@
  	schedule_work(&ts->pen_charge_state_change_work);
  	return 0;
  }
-@@ -5630,6 +5755,9 @@
+@@ -5217,6 +5361,7 @@
+ 	ts->gesture_command_delayed = -1;
+ 	/* gesture mode setup end */
+ 	/* pen_connect_strategy setup */
++	WRITE_ONCE(sheng_pen_model_mask, -1);
+ 	ts->pen_bluetooth_connect = 0;
+ 	ts->pen_count = 0;
+ 	ts->pen_shield_flag = 0;
+@@ -5630,6 +5775,9 @@
  	mutex_lock(&ts->lock);
  
  	/* gesture mode setup */
@@ -462,7 +491,7 @@
  	if (ts->gesture_command) {
  		nvt_enable_gesture_mode(true);
  	} else {
-@@ -5697,6 +5825,9 @@
+@@ -5697,6 +5845,9 @@
  	mutex_lock(&ts->lock);
  
  	/* SPI Pinctrl setup */

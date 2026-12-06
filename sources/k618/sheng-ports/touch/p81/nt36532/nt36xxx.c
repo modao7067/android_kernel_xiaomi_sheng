@@ -4047,6 +4047,23 @@ static void nvt_cmd_mode_update(long mode_update_flag, int mode_value[DATA_MODE_
 	}
 }
 
+/* Boot-local readback for the sheng stylus service after process death.
+ * Publish only states produced by a completed model notification. A fresh
+ * probe or a legacy global reset requires a new model notification first.
+ */
+static int sheng_pen_model_mask = -1;
+
+static int sheng_pen_model_mask_get(char *buf, const struct kernel_param *kp)
+{
+	return sysfs_emit(buf, "%d\n", READ_ONCE(sheng_pen_model_mask));
+}
+
+static const struct kernel_param_ops sheng_pen_model_mask_ops = {
+	.get = sheng_pen_model_mask_get,
+};
+module_param_cb(sheng_pen_model_mask, &sheng_pen_model_mask_ops, NULL, 0444);
+MODULE_PARM_DESC(sheng_pen_model_mask, "Last applied sheng mode-20 model bits, -1 if unknown");
+
 static void nvt_set_cur_value(int mode, int *value)
 {
 	int nvt_mode = mode;
@@ -4092,6 +4109,7 @@ static void nvt_set_cur_value(int mode, int *value)
 		/* cover system server crash */
 		if (nvt_value == -1) {
 			connected_models = 0;
+			WRITE_ONCE(sheng_pen_model_mask, -1);
 			ts->pen_count = 0;
 			release_pen_event();
 			return;
@@ -4150,6 +4168,7 @@ static void nvt_set_cur_value(int mode, int *value)
 		if (previous_connected != ts->pen_bluetooth_connect ||
 		    (previous_connected && previous_pen != ts->cur_pen))
 			release_pen_event();
+		WRITE_ONCE(sheng_pen_model_mask, (int)connected_models);
 		return;
 	}
 	if (nvt_mode == DATA_MODE_29 && ts) {
@@ -5342,6 +5361,7 @@ static int32_t nvt_ts_probe(struct spi_device *client)
 	ts->gesture_command_delayed = -1;
 	/* gesture mode setup end */
 	/* pen_connect_strategy setup */
+	WRITE_ONCE(sheng_pen_model_mask, -1);
 	ts->pen_bluetooth_connect = 0;
 	ts->pen_count = 0;
 	ts->pen_shield_flag = 0;
