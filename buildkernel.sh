@@ -11,13 +11,13 @@ if [ ! -f "$BUILD_ROOT/.sheng618-ready.json" ]; then bash "$PROJECT_ROOT/scripts
 "$PYTHON" "$PROJECT_ROOT/scripts/android_lts_contract.py"
 require_commands flex bison bc
 if [ ! -f "$BUILD_ROOT/.sheng618-ready.json" ]; then bash "$PROJECT_ROOT/scripts/prepare.sh"; fi
-"$PYTHON" "$PROJECT_ROOT/scripts/apply-droidspaces-fix-lts.py"
-"$PYTHON" "$PROJECT_ROOT/scripts/apply-scene-socinfo-fix.py"
-"$PYTHON" "$PROJECT_ROOT/scripts/apply-pen-release-fix.py"
-"$PYTHON" "$PROJECT_ROOT/scripts/apply-repair-r85.py"
-"$PYTHON" "$PROJECT_ROOT/scripts/apply-pen-stability.py"
-"$PYTHON" "$PROJECT_ROOT/scripts/apply-factory-interfaces.py"
-"$PYTHON" "$PROJECT_ROOT/scripts/apply-walt-compatibility.py"
+"$PYTHON" "$PROJECT_ROOT/scripts/apply-droidspaces-fix-lts.py" --check
+"$PYTHON" "$PROJECT_ROOT/scripts/apply-scene-socinfo-fix.py" --check
+"$PYTHON" "$PROJECT_ROOT/scripts/apply-pen-release-fix.py" --check
+"$PYTHON" "$PROJECT_ROOT/scripts/apply-repair-r85.py" --check
+"$PYTHON" "$PROJECT_ROOT/scripts/apply-pen-stability.py" --check
+"$PYTHON" "$PROJECT_ROOT/scripts/apply-factory-interfaces.py" --check
+"$PYTHON" "$PROJECT_ROOT/scripts/apply-walt-compatibility.py" --check
 mkdir -p "$output"
 invalidate_result
 rm -f -- "$output/.kernel-ready.json" "$output/.modules-ready.json" "$output/.embed-ready.json"

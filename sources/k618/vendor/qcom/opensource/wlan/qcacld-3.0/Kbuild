@@ -3482,7 +3482,27 @@ INCS +=		$(COAP_DISPATCHER_INC)
 INCS +=		$(COAP_CORE_INC)
 INCS +=		$(COAP_WMI_INC)
 
-ccflags-y += $(INCS)
+# Keep the complete ordered include list out of the shell command argument.
+# A content-addressed name preserves Kbuild command-change detection. GNU make
+# writes the expanded flags directly; no large shell argument is needed here.
+sheng_wlan_inc_tmp := $(shell mktemp "$(obj)/.sheng-wlan-includes.XXXXXX")
+ifeq ($(sheng_wlan_inc_tmp),)
+$(error Cannot create sheng WLAN include response file)
+endif
+$(file >$(sheng_wlan_inc_tmp),$(INCS))
+sheng_wlan_inc_digest := $(word 1,$(shell sha256sum "$(sheng_wlan_inc_tmp)"))
+ifeq ($(sheng_wlan_inc_digest),)
+$(error Cannot hash sheng WLAN include response file)
+endif
+sheng_wlan_inc_rsp := $(obj)/.sheng-wlan-includes-$(sheng_wlan_inc_digest).rsp
+sheng_wlan_inc_saved := $(shell if test -e "$(sheng_wlan_inc_rsp)"; then \
+    cmp -s "$(sheng_wlan_inc_tmp)" "$(sheng_wlan_inc_rsp)" && \
+    rm -f "$(sheng_wlan_inc_tmp)"; else \
+    mv "$(sheng_wlan_inc_tmp)" "$(sheng_wlan_inc_rsp)"; fi && echo OK)
+ifneq ($(sheng_wlan_inc_saved),OK)
+$(error Cannot preserve sheng WLAN include response file)
+endif
+ccflags-y += @$(sheng_wlan_inc_rsp)
 
 ccflags-y += -include $(WLAN_ROOT)/configs/default_config.h
 

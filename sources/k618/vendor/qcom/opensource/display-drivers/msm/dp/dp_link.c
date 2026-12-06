@@ -899,8 +899,8 @@ static void dp_link_parse_sink_status_field(struct dp_link_private *link)
 	link->prev_sink_count = link->dp_link.sink_count.count;
 	dp_link_parse_sink_count(&link->dp_link);
 
-	len = drm_dp_dpcd_read_link_status(link->aux->drm_aux,
-		link->link_status);
+	len = drm_dp_dpcd_read(link->aux->drm_aux, DP_LANE0_1_STATUS,
+		link->link_status, DP_LINK_STATUS_SIZE);
 	if (len < DP_LINK_STATUS_SIZE)
 		DP_ERR("DP link status read failed\n");
 	dp_link_parse_request(link);

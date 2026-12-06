@@ -379,22 +379,41 @@ put_gdsc:
 	return rc < 0 ? rc : 0;
 }
 
-static int configure_phy_regs(struct usb_phy *uphy,
-				const struct qmp_reg_val *reg)
+static int configure_phy_regs(struct usb_phy *uphy)
 {
 	struct msm_ssphy_qmp *phy = container_of(uphy, struct msm_ssphy_qmp,
 					phy);
-	int i;
+	struct platform_device *pdev = to_platform_device(uphy->dev);
+	const struct resource *res;
+	const __be32 *cells;
+	resource_size_t last_offset;
+	int len, i;
 
-	if (!reg) {
-		dev_err(uphy->dev, "NULL PHY configuration\n");
+	res = platform_get_resource_byname(pdev, IORESOURCE_MEM, "qmp_phy_base");
+	if (!res || resource_size(res) < sizeof(u32))
+		return -EINVAL;
+	last_offset = resource_size(res) - sizeof(u32);
+	cells = of_get_property(uphy->dev->of_node, "qcom,qmp-phy-init-seq", &len);
+	if (!cells || len <= 0 || len % (2 * sizeof(*cells))) {
+		dev_err(uphy->dev, "invalid QMP PHY init property\n");
 		return -EINVAL;
 	}
+	len /= sizeof(*cells);
 
-	for (i = 0; i < phy->init_seq_len/2; i++) {
-		writel_relaxed(reg->val, phy->base + reg->offset);
-		reg++;
+	/* Validate the whole OF table before performing any write. */
+	for (i = 0; i < len; i += 2) {
+		u32 offset = be32_to_cpup(&cells[i]);
+
+		if (!IS_ALIGNED(offset, sizeof(u32)) || offset > last_offset) {
+			dev_err(uphy->dev, "invalid QMP PHY offset %#x at pair %d\n",
+				offset, i / 2);
+			return -EINVAL;
+		}
 	}
+	dev_info_once(uphy->dev, "validated %d QMP PHY init pairs\n", len / 2);
+	for (i = 0; i < len; i += 2)
+		writel_relaxed(be32_to_cpup(&cells[i + 1]),
+			       phy->base + be32_to_cpup(&cells[i]));
 	return 0;
 }
 
@@ -525,7 +544,6 @@ static int msm_ssphy_qmp_init(struct usb_phy *uphy)
 					phy);
 	int ret;
 	unsigned int init_timeout_usec = INIT_MAX_TIME_USEC;
-	const struct qmp_reg_val *reg = NULL;
 
 	dev_dbg(uphy->dev, "Initializing QMP phy\n");
 
@@ -555,10 +573,8 @@ static int msm_ssphy_qmp_init(struct usb_phy *uphy)
 	/* power up PHY */
 	usb_qmp_powerup_phy(phy);
 
-	reg = (struct qmp_reg_val *)phy->qmp_phy_init_seq;
-
 	/* Main configuration */
-	ret = configure_phy_regs(uphy, reg);
+	ret = configure_phy_regs(uphy);
 	if (ret) {
 		dev_err(uphy->dev, "Failed the main PHY configuration\n");
 		goto fail;
@@ -881,6 +897,11 @@ static int msm_ssphy_qmp_notify_disconnect(struct usb_phy *uphy,
  * Parent index 1 belongs to the fixed gcc-kalama parent_data_13, not a
  * hardware selector value. Do not alter other boards or clock topologies.
  */
+static void sheng_ssphy_put_pipe_xo(void *clock)
+{
+	clk_put(clock);
+}
+
 static int sheng_ssphy_qmp_get_pipe_xo(struct msm_ssphy_qmp *phy,
 		struct device *dev)
 {
@@ -904,12 +925,13 @@ static int sheng_ssphy_qmp_get_pipe_xo(struct msm_ssphy_qmp *phy,
 	xo = clk_hw_get_parent_by_index(mux, 1);
 	if (!xo)
 		return dev_err_probe(dev, -EPROBE_DEFER, "GCC pipe XO parent not ready\n");
-	phy->pipe_clk_xo = devm_clk_hw_get_clk(dev, xo, "pipe_clk_xo");
+	/* XO belongs to GCC, so manage this consumer reference explicitly. */
+	phy->pipe_clk_xo = clk_hw_get_clk(xo, "pipe_clk_xo");
 	if (IS_ERR(phy->pipe_clk_xo))
 		return dev_err_probe(dev, PTR_ERR(phy->pipe_clk_xo),
 				"failed to get GCC pipe XO parent\n");
 	dev_info(dev, "sheng pipe suspend parent: %s\n", clk_hw_get_name(xo));
-	return 0;
+	return devm_add_action_or_reset(dev, sheng_ssphy_put_pipe_xo, phy->pipe_clk_xo);
 }
 
 static int msm_ssphy_qmp_get_clks(struct msm_ssphy_qmp *phy, struct device *dev)
@@ -1171,27 +1193,6 @@ static int msm_ssphy_qmp_probe(struct platform_device *pdev)
 			dev_err(dev, "err getting tcsr_usb3_dp_phymode addr\n");
 			return PTR_ERR(phy->tcsr_usb3_dp_phymode);
 		}
-	}
-
-	of_get_property(dev->of_node, "qcom,qmp-phy-init-seq", &size);
-	if (size) {
-		if (size % sizeof(*phy->qmp_phy_init_seq)) {
-			dev_err(dev, "invalid init_seq_len\n");
-			return -EINVAL;
-		}
-
-		phy->qmp_phy_init_seq = devm_kzalloc(dev, size, GFP_KERNEL);
-		if (!phy->qmp_phy_init_seq)
-			return -ENOMEM;
-
-		phy->init_seq_len = (size / sizeof(*phy->qmp_phy_init_seq));
-		of_property_read_u32_array(dev->of_node,
-				"qcom,qmp-phy-init-seq",
-				phy->qmp_phy_init_seq,
-				phy->init_seq_len);
-	} else {
-		dev_err(dev, "error need qmp-phy-init-seq\n");
-		return -EINVAL;
 	}
 
 	/* Set default core voltage values */

@@ -877,6 +877,7 @@ int dp_pll_clock_register_4nm(struct dp_pll *pll)
 		goto clk_reg_fail;
 	}
 
+	pll->clock_provider_registered = true;
 	DP_DEBUG("success\n");
 	return rc;
 
@@ -887,6 +888,18 @@ clk_reg_fail:
 
 void dp_pll_clock_unregister_4nm(struct dp_pll *pll)
 {
+	int i;
+
+	if (!pll->clk_data)
+		return;
+	if (pll->clock_provider_registered) {
+		of_clk_del_provider(pll->pdev->dev.of_node);
+		pll->clock_provider_registered = false;
+	}
+	for (i = DP_PLL_NUM_CLKS - 1; i >= 0; i--)
+		if (!IS_ERR_OR_NULL(pll->clk_data->clks[i]))
+			clk_unregister(pll->clk_data->clks[i]);
 	kfree(pll->clk_data->clks);
 	kfree(pll->clk_data);
+	pll->clk_data = NULL;
 }

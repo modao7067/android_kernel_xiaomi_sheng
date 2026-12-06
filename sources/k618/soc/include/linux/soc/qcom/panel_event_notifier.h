@@ -9,6 +9,7 @@
 
 #include <linux/err.h>
 #include <linux/errno.h>
+#include <linux/notifier.h>
 #include <linux/types.h>
 #include <drm/drm_panel.h>
 
@@ -94,6 +95,12 @@ struct panel_event_notification {
 typedef void (*panel_event_notifier_handler)(enum panel_event_notifier_tag tag,
 				struct panel_event_notification *notification,
 					void *pvt_data);
+
+/* Tag-wide primary events for devices that are not tied to one panel node.
+ * Unregister waits for any callback already being invoked.
+ */
+int panel_event_notifier_register_primary(struct notifier_block *nb);
+int panel_event_notifier_unregister_primary(struct notifier_block *nb);
 
 #if IS_ENABLED(CONFIG_QCOM_PANEL_EVENT_NOTIFIER)
 void *panel_event_notifier_register(enum panel_event_notifier_tag tag,

@@ -76,8 +76,8 @@
     "bytes": 6603
   },
   "k618/sheng-ports/keyboard/Kbuild": {
-    "sha256": "28c85d6f342e84aaa9c49e3637e0c0e826989609504b8e457ae9c4212e12b21b",
-    "bytes": 188
+    "sha256": "30899274aa652c7ad768bce99169f119abc2370a0957ccef8914c07591a01b6f",
+    "bytes": 231
   },
   "k618/sheng-ports/keyboard/sheng_keyboard_charger.h": {
     "sha256": "fc60a55a863c5be06996150770de3ef9afb3bd33cb9bb673372f0b63d97f454b",
@@ -88,8 +88,8 @@
     "bytes": 626
   },
   "k618/sheng-ports/keyboard/sheng_nanosic.c": {
-    "sha256": "a4ecff890c92a7216a449bd167bf725988d1d1c135d7e587771e7d32fde868f9",
-    "bytes": 29958
+    "sha256": "0fac51d8d5a01eb914bcbf6d57d253430c6293f8d63c98ce5627ea257a73ce87",
+    "bytes": 33978
   },
   "k618/sheng-ports/keyboard/sheng_nanosic_bridge.h": {
     "sha256": "0a2678cfa29d2a82d867294b366d51fbecc7ab0dd39408282cdac266f6f50e22",
@@ -3483,8 +3483,8 @@
     "bytes": 1327
   },
   "k618/soc/drivers/power/supply/qti_battery_charger.c": {
-    "sha256": "f36ce31fcf799c230e54ce5dda64fec46054f73ddc49cd08ab3f55b38c710243",
-    "bytes": 213312
+    "sha256": "712af37a7c5de44ae0b12eb03f1d2c6af6641dd84d912131d7506a1b2bf11482",
+    "bytes": 213444
   },
   "k618/soc/drivers/power/supply/sheng_charging_interfaces.h": {
     "sha256": "fefaacc3172dd56016f827d269a8c62160c965f9b7b2b5ec9330bce80baf0618",
@@ -3539,8 +3539,8 @@
     "bytes": 596
   },
   "k618/soc/drivers/power/supply/sheng_qti_pogo_api.h": {
-    "sha256": "45ae1c8129628d56fd20b8c43c1ca346bab11c832ff8f8d22fc14e47c1f4c739",
-    "bytes": 5536
+    "sha256": "5ad8ea058bea97b2b087ef99267974f952405aa42b70381ed5f5b191b97e6ae0",
+    "bytes": 5590
   },
   "k618/soc/drivers/power/supply/sheng_qti_pogo_wire.h": {
     "sha256": "871444c4ffae087d05142fcf07d4adecc726cc1f522e370bec5c4cfb09bff4d2",
@@ -4414,8 +4414,8 @@
     "bytes": 1088
   },
   "k618/soc/drivers/soc/qcom/panel_event_notifier.c": {
-    "sha256": "3ce4739d904445520033331ffeaabca59fa350a0bb7dc34a364795761e84f139",
-    "bytes": 5883
+    "sha256": "3c96a7a0dc5554c7269b41e763e1c3c5967166dfe7beeb90882cf6ed93d9e713",
+    "bytes": 6497
   },
   "k618/soc/drivers/soc/qcom/pcie-pdc.c": {
     "sha256": "073c76b86b51865e88733a26233010eca75bb1664b298d749304bfa90f638dab",
@@ -5134,8 +5134,8 @@
     "bytes": 7467
   },
   "k618/soc/drivers/usb/dwc3/dwc3-msm-core.c": {
-    "sha256": "056022d4a2c747ff2364703a2fbdd4a3f37f118d1aa4730ebfade99954369486",
-    "bytes": 225912
+    "sha256": "7e2c127461a504ae24ab01f5733b904d3e8d08f67dc7f3fd655363f4649acb85",
+    "bytes": 226988
   },
   "k618/soc/drivers/usb/dwc3/dwc3-msm-ops.c": {
     "sha256": "4d683824152a41114c1450dfc24d67bdc930d58a43158dffa1c7de8d641b1083",
@@ -5254,8 +5254,8 @@
     "bytes": 30224
   },
   "k618/soc/drivers/usb/phy/phy-msm-ssusb-qmp.c": {
-    "sha256": "f03aad80f5cfff055cbc7b631efd028162144d2c17061b8c38cc9a37abd6045b",
-    "bytes": 34837
+    "sha256": "3ec55a46ecae3b2eb60216608824039e560c55fd2c0e7b2ad6a7eec2f993d4bc",
+    "bytes": 35229
   },
   "k618/soc/drivers/usb/phy/phy-qcom-emu.c": {
     "sha256": "048138662c9b40b3a6b5936a84a4b2662cc839ea3f51e1e7103451690e571c5a",
@@ -6376,8 +6376,8 @@
     "bytes": 10392
   },
   "k618/soc/include/linux/soc/qcom/panel_event_notifier.h": {
-    "sha256": "17fb96e604fb6a468cafb5c018b9d7dcd46e2c821e65e85f9b5fff8101fd34cc",
-    "bytes": 3905
+    "sha256": "6961844702ee5f44bff3a3eaf7c3468869cfb406e1b7775e85ba24e423e054fa",
+    "bytes": 4216
   },
   "k618/soc/include/linux/soc/qcom/pdr.h": {
     "sha256": "c22d07ba760219be375705517617d6321fa0b83c1f1f1bc32db6fbc1ee04937d",
@@ -16610,16 +16610,16 @@
     "bytes": 6742
   },
   "k618/vendor/qcom/opensource/display-drivers/msm/dp/dp_catalog_v420.c": {
-    "sha256": "59cab2353030654860a0694bca89f7b0d93420d9250097946c0acb83c201f36a",
-    "bytes": 9564
+    "sha256": "21220ee20d6f9fc369266c3c0d8e18661cc2c0938fdc45fc403e5def90522f1e",
+    "bytes": 11044
   },
   "k618/vendor/qcom/opensource/display-drivers/msm/dp/dp_catalog_v500.c": {
     "sha256": "28fad8c3a122f8f9f0166595c349a6fef64f4dd7e8a4b21760a013b0985cd0e2",
     "bytes": 11106
   },
   "k618/vendor/qcom/opensource/display-drivers/msm/dp/dp_ctrl.c": {
-    "sha256": "8efe969eabe88fc01c479dfdf19ed337b54790202867553c057cb761faa7b3a7",
-    "bytes": 36929
+    "sha256": "585310f7a8f8c6fe176a5e1b644cbcbf098c323652f21542022ff8ee205d939b",
+    "bytes": 37618
   },
   "k618/vendor/qcom/opensource/display-drivers/msm/dp/dp_ctrl.h": {
     "sha256": "fbc2df5cefeff8198a41416dac8459bf253628ff3b59da0e697a8089350b9de1",
@@ -16670,8 +16670,8 @@
     "bytes": 3465
   },
   "k618/vendor/qcom/opensource/display-drivers/msm/dp/dp_link.c": {
-    "sha256": "5f5b260b945b961516598337391f5076b762fa3b8639f0a1c6aa8b4604fa806e",
-    "bytes": 44970
+    "sha256": "e3a191a6f6ea1e84a69cac03bb7e728d93ecb567b3a012b1337b40f495384d29",
+    "bytes": 44998
   },
   "k618/vendor/qcom/opensource/display-drivers/msm/dp/dp_link.h": {
     "sha256": "037117cc3a8931f4ce32be52e352162adae3adbb60e807ee56f04af70ad13ff2",
@@ -16734,20 +16734,20 @@
     "bytes": 9705
   },
   "k618/vendor/qcom/opensource/display-drivers/msm/dp/dp_pll.c": {
-    "sha256": "746a8c990f896f8fcfdedb94844343aa0b2468516917d3d8b55ac47b40bd436e",
-    "bytes": 6507
+    "sha256": "a06acafb2b2b2d0e262ec58a22b3d9a07a668492a34b5ab5648620d295935d1e",
+    "bytes": 7824
   },
   "k618/vendor/qcom/opensource/display-drivers/msm/dp/dp_pll.h": {
-    "sha256": "700488b7a2c236fea5a9c11127204a74f2389448f47b2b50bb84d07336d7b16a",
-    "bytes": 4660
+    "sha256": "73e4fabbcad49999c3766e39cc7a3c50c6949a97367dfdacf9f229db246ad8e4",
+    "bytes": 4713
   },
   "k618/vendor/qcom/opensource/display-drivers/msm/dp/dp_pll_3nm.c": {
     "sha256": "5b204f15ab18ab23defb225112fc7ed513b117288df30f882bf4d4746318eeba",
     "bytes": 23110
   },
   "k618/vendor/qcom/opensource/display-drivers/msm/dp/dp_pll_4nm.c": {
-    "sha256": "70294a73345d3b3f2ff56150086415e72c4cdae88c2e7c1ba074970bffdf4658",
-    "bytes": 23895
+    "sha256": "22ec02e039b816cc6f00f26491951e8bfa90b2cb054402da440f763beb3206ea",
+    "bytes": 24263
   },
   "k618/vendor/qcom/opensource/display-drivers/msm/dp/dp_pll_5nm.c": {
     "sha256": "f109bbf7fc851fab397bc0eb035967a37f67ec3edbe4920f48ccb965538669c7",
@@ -41831,8 +41831,8 @@
     "bytes": 318
   },
   "k618/vendor/qcom/opensource/wlan/qcacld-3.0/Kbuild": {
-    "sha256": "d023733b54837a5989a3a9f537a816ea604e8972d54aec433a3f001ecf5bb3bb",
-    "bytes": 193612
+    "sha256": "cd232861341af14c44037f1e1227da211fbff38d3480a679f9db579448e62137",
+    "bytes": 194667
   },
   "k618/vendor/qcom/opensource/wlan/qcacld-3.0/Kconfig": {
     "sha256": "eec2441f385be586626d267f85a0f2606cf660b48ba10abe70a26207002f1f4b",
@@ -415316,5 +415316,21 @@
   "k618/ws/common/arch/arm64/configs/sheng_defconfig": {
     "sha256": "a669b0078b38481c5d842868f8653b0bfc7356a2421c5f1fdcc1edf2325941fe",
     "bytes": 233757
+  },
+  "k618/sheng-ports/keyboard/sheng_nanosic_caps.h": {
+    "sha256": "21c2408db90b606a1db0735cb3c3aec88eef40a79ef17ec08b9d9d31bef18f0b",
+    "bytes": 906
+  },
+  "k618/sheng-ports/keyboard/sheng_nanosic_panel.h": {
+    "sha256": "4c76631fda07aa6c9833228d7c139bf06f1cd87014b3da851f7640e18285bafd",
+    "bytes": 582
+  },
+  "k618/soc/drivers/power/supply/sheng_usb_cc_orientation.h": {
+    "sha256": "605d7002c4e1013dc5b0d8925155b40f23288bf09906d355a94240cf312f7d5c",
+    "bytes": 1119
+  },
+  "k618/soc/drivers/power/supply/sheng_usb_cc_readiness.h": {
+    "sha256": "65717415c8e194f64c1e90b43d25ea510d71b5c8e51ce500c50ad3c5d3d8f769",
+    "bytes": 1606
   }
 }
