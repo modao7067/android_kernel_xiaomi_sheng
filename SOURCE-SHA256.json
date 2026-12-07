@@ -5134,8 +5134,8 @@
     "bytes": 7467
   },
   "k618/soc/drivers/usb/dwc3/dwc3-msm-core.c": {
-    "sha256": "7e2c127461a504ae24ab01f5733b904d3e8d08f67dc7f3fd655363f4649acb85",
-    "bytes": 226988
+    "sha256": "56c627d1eb4981f2c8e03083b636526123d7aec73e633721fbc97900a428ac2c",
+    "bytes": 228191
   },
   "k618/soc/drivers/usb/dwc3/dwc3-msm-ops.c": {
     "sha256": "4d683824152a41114c1450dfc24d67bdc930d58a43158dffa1c7de8d641b1083",
@@ -5254,8 +5254,8 @@
     "bytes": 30224
   },
   "k618/soc/drivers/usb/phy/phy-msm-ssusb-qmp.c": {
-    "sha256": "3ec55a46ecae3b2eb60216608824039e560c55fd2c0e7b2ad6a7eec2f993d4bc",
-    "bytes": 35229
+    "sha256": "f42c72686e2fa69c2e2dea38655f2660db179db4365d85f0dfbad22d291878c9",
+    "bytes": 36373
   },
   "k618/soc/drivers/usb/phy/phy-qcom-emu.c": {
     "sha256": "048138662c9b40b3a6b5936a84a4b2662cc839ea3f51e1e7103451690e571c5a",

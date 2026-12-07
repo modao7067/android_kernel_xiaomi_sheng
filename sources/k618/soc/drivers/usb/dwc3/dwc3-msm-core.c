@@ -3911,11 +3911,33 @@ static void dwc3_msm_orientation_gpio_init(struct dwc3_msm *mdwc)
  */
 extern int sheng_usb_get_cc_orientation(int *orientation);
 
+static bool sheng_device_redriver(struct dwc3_msm *mdwc)
+{
+	return mdwc->vbus_active && mdwc->id_state == DWC3_ID_FLOAT &&
+		mdwc->dp_state == DP_NONE && !mdwc->ss_release_called &&
+		mdwc->redriver && of_device_is_compatible(mdwc->redriver->of_node,
+				"mi,ps5169");
+}
+
 static int sheng_dwc3_cc_orientation(struct dwc3_msm *mdwc)
 {
 	int (*get_orientation)(int *);
-	int cc, ret;
+	int cc, gpio, ret;
 
+	if (sheng_device_redriver(mdwc)) {
+		/* PS5169 owns this input. Its binding and driver use raw polarity. */
+		mdwc->typec_orientation = 0;
+		gpio = of_get_named_gpio(mdwc->redriver->of_node,
+				"qcom,cc_orientatoin", 0);
+		if (gpio_is_valid(gpio)) {
+			cc = gpio_get_value_cansleep(gpio);
+			if (cc == 0 || cc == 1) {
+				dev_info_ratelimited(mdwc->dev,
+					"sheng: PS5169 input CC%d\n", cc + 1);
+				return cc ? PHY_LANE_B : PHY_LANE_A;
+			}
+		}
+	}
 	if (!of_root || of_property_match_string(of_root, "model",
 			"Qualcomm Technologies, Inc. 8550 sheng") < 0)
 		return -ENODEV;
@@ -3959,7 +3981,9 @@ static void dwc3_set_ssphy_orientation_flag(struct dwc3_msm *mdwc)
 			edev = mdwc->extcon[mdwc->ext_idx].edev;
 		}
 
-		if (edev && extcon_get_state(edev, extcon_id)) {
+		if (edev && !(sheng_device_redriver(mdwc) &&
+				mdwc->extcon[mdwc->ext_idx].is_eud) &&
+				extcon_get_state(edev, extcon_id) > 0) {
 			ret = extcon_get_property(edev, extcon_id,
 					EXTCON_PROP_USB_TYPEC_POLARITY, &val);
 			if (ret == 0)
@@ -7492,6 +7516,7 @@ static int dwc3_otg_start_peripheral(struct dwc3_msm *mdwc, int on)
 {
 	struct dwc3 *dwc = platform_get_drvdata(mdwc->dwc3);
 	int timeout = 1000;
+	bool sheng_attach;
 	int ret;
 
 	ret = pm_runtime_resume_and_get(mdwc->dev);
@@ -7520,13 +7545,23 @@ static int dwc3_otg_start_peripheral(struct dwc3_msm *mdwc, int on)
 			flush_work(&dwc->drd_work);
 		dwc3_msm_notify_event(dwc, DWC3_GSI_EVT_BUF_SETUP, 0);
 
-		dwc3_override_vbus_status(mdwc, true);
+		sheng_attach = sheng_device_redriver(mdwc);
+		if (sheng_attach)
+			dwc3_set_ssphy_orientation_flag(mdwc);
+		else
+			dwc3_override_vbus_status(mdwc, true);
 
-		usb_redriver_notify_connect(mdwc->redriver,
-				mdwc->typec_orientation & PHY_LANE_A ?
-				ORIENTATION_CC1 : ORIENTATION_CC2);
+		if (!sheng_attach || mdwc->typec_orientation == PHY_LANE_A ||
+				mdwc->typec_orientation == PHY_LANE_B)
+			usb_redriver_notify_connect(mdwc->redriver,
+					mdwc->typec_orientation & PHY_LANE_A ?
+					ORIENTATION_CC1 : ORIENTATION_CC2);
+		else
+			dev_warn_ratelimited(mdwc->dev, "sheng: no valid attach polarity\n");
 		if (dwc3_msm_get_max_speed(mdwc) >= USB_SPEED_SUPER)
 			usb_phy_notify_connect(mdwc->ss_phy, USB_SPEED_SUPER);
+		if (sheng_attach)
+			dwc3_override_vbus_status(mdwc, true);
 
 		usb_phy_notify_connect(mdwc->hs_phy, USB_SPEED_HIGH);
 

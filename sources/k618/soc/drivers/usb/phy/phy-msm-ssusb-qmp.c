@@ -143,6 +143,7 @@ struct msm_ssphy_qmp {
 	struct reset_control	*global_phy_reset;
 	bool			power_enabled;
 	bool			clk_enabled;
+	bool			sheng_panel;
 	bool			cable_connected;
 	bool			in_suspend;
 	u32			*phy_reg; /* revision based offset */
@@ -851,6 +852,25 @@ static int msm_ssphy_qmp_notify_connect(struct usb_phy *uphy,
 		}
 	}
 
+	/* The combo PHY may stay powered between device attaches. Apply the
+	 * current orientation before VBUS is exposed, without resetting DP.
+	 */
+	if (phy->sheng_panel && phy->phy_type == USB3_AND_DP &&
+			phy->clk_enabled && !phy->in_suspend && !phy->cable_connected &&
+			!(uphy->flags & (PHY_HOST_MODE | PHY_DP_MODE | PHY_USB_DP_CONCURRENT_MODE))) {
+		unsigned int lane = uphy->flags & (PHY_LANE_A | PHY_LANE_B);
+		void __iomem *ctrl = phy->base + phy->phy_reg[USB3_DP_COM_TYPEC_CTRL];
+		u32 reg, selection;
+
+		if (lane == PHY_LANE_A || lane == PHY_LANE_B) {
+			selection = SW_PORTSELECT_MX | (lane == PHY_LANE_B ? SW_PORTSELECT : 0);
+			reg = readl_relaxed(ctrl);
+			reg &= ~(SW_PORTSELECT_MX | SW_PORTSELECT);
+			writel_relaxed(reg | selection, ctrl);
+			/* Complete the write before the controller advertises VBUS. */
+			readl_relaxed(ctrl);
+		}
+	}
 	dev_dbg(uphy->dev, "QMP phy connect notification\n");
 	phy->cable_connected = true;
 	atomic_notifier_call_chain(&uphy->notifier, 1, uphy);
@@ -1081,11 +1101,21 @@ static int msm_ssphy_qmp_probe(struct platform_device *pdev)
 	struct device *dev = &pdev->dev;
 	struct resource *res;
 	int ret = 0, size = 0, len;
+	struct device_node *panel;
+	u64 panel_id;
 
 	phy = devm_kzalloc(dev, sizeof(*phy), GFP_KERNEL);
 	if (!phy)
 		return -ENOMEM;
 
+	for_each_node_with_property(panel, "mi,panel-id") {
+		if (!of_property_read_u64(panel, "mi,panel-id", &panel_id) &&
+				panel_id == 0x4e38316150360200ULL) {
+			phy->sheng_panel = true;
+			of_node_put(panel);
+			break;
+		}
+	}
 	phy->phy_type = USB3;
 	if (of_device_is_compatible(dev->of_node,
 			"qcom,usb-ssphy-qmp-dp-combo"))
