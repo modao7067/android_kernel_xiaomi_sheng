@@ -51,7 +51,7 @@ EXPECTED = {'k618/sheng-ports/hall/sheng_hall.c': 'ae69e3fb4798d701a26d57fbf6123
  'k618/soc/Kbuild': '3c2721f14f90f3b1cd8684e7d6025bb194bc4d646025eaf68f51fb334057c189',
  'k618/soc/drivers/iio/adc/qcom-spmi-adc5-gen3.c': '58cfce67830c20fea731fcdcbb0e2a8c81c7bbfd4f661e564bbdcf28bab6806b',
  'k618/soc/drivers/iommu/arm/arm-smmu/arm-smmu.c': '3842eced50b766fbf6eed22503929a6be8f70d84c4c82b4669313689d70fe950',
- 'k618/soc/drivers/power/supply/qti_battery_charger.c': '712af37a7c5de44ae0b12eb03f1d2c6af6641dd84d912131d7506a1b2bf11482',
+ 'k618/soc/drivers/power/supply/qti_battery_charger.c': 'b3a7402497c5a9effdd442b43c0620388eaff93732e012d9943599ead2a55974',
  'k618/soc/drivers/power/supply/sheng_keyboard_charger_api.h': '365e124b828dcdea8bc80df0025a7d61359f42c9dd588a1d1352208b05459f9f',
  'k618/soc/drivers/power/supply/sheng_qti_fg_api.h': '7948c74291508ebf573f520804ee4c6800ed040dbde614c75d21914172fb2ca2',
  'k618/soc/drivers/power/supply/sheng_qti_fg_math.h': '847cf98f5cec047ebdf621835d11fff5f284202a9401b96ab2ad3fd7cf38285d',
