@@ -2121,6 +2121,10 @@ static int battery_psy_get_prop(struct power_supply *psy,
 		return rc;
 
 	switch (prop) {
+	case POWER_SUPPLY_PROP_CHARGE_FULL_DESIGN:
+		/* sheng pack typical design capacity, in microampere-hours. */
+		pval->intval = 10000000;
+		break;
 	case POWER_SUPPLY_PROP_MODEL_NAME:
 		pval->strval = pst->model;
 		break;

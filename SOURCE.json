@@ -2,7 +2,7 @@
   "kernel_release": "6.18.39-peiyuesheng-sheng-kernel",
   "upstream_commit": "44c4d19047cd3c9c51c6fa3930c35844b10b5f9a",
   "variant": "android-lts-kmi32-sp-el0-ksu-compatible",
-  "source_manifest_sha256": "24ae0f5c5999e873a3928d18dc18593ee6c7ad24957b30acd08315af6f3385f5",
+  "source_manifest_sha256": "e7ec59928d68512e00f42dacac473c7238177dc990e978ec58a28da9e8302d1a",
   "source_entries": 103862,
   "original_build_image_sha256": "44931b59128a2ecacb5e513eba3bfbd868607f2a52e18bf13287c93b49893e31",
   "init_boot_includes_ksu_by_default": false,

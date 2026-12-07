@@ -3483,8 +3483,8 @@
     "bytes": 1327
   },
   "k618/soc/drivers/power/supply/qti_battery_charger.c": {
-    "sha256": "712af37a7c5de44ae0b12eb03f1d2c6af6641dd84d912131d7506a1b2bf11482",
-    "bytes": 213444
+    "sha256": "b3a7402497c5a9effdd442b43c0620388eaff93732e012d9943599ead2a55974",
+    "bytes": 213590
   },
   "k618/soc/drivers/power/supply/sheng_charging_interfaces.h": {
     "sha256": "fefaacc3172dd56016f827d269a8c62160c965f9b7b2b5ec9330bce80baf0618",
